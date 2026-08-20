@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyyShop — What's New</title>
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-T8T33F8138"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-KNEH0DMGHH"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-T8T33F8138');
+  gtag('config', 'G-KNEH0DMGHH');
   function trackEvent(n,p){gtag('event',n,p);}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -148,7 +148,7 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
         <a class="nav-link" href="https://www.myyshop.com/for-creators">For Creators</a>
         <a class="nav-link" href="https://www.myyshop.com/blog">Blog</a>
       </div>
-      <a class="nav-cta" href="https://www.myyshop.com">Log In →</a>
+      <a class="nav-cta" href="https://www.myyshop.com" data-cta="log_in">Log In →</a>
     </div>
   </nav>
 
@@ -188,7 +188,7 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
             <h3>CPM Campaigns</h3>
             <p class="desc">Your earnings are based on your TikTok video views. Join a campaign, upload a TikTok video with the required hashtag, and earn rewards after your submission is approved.</p>
             <div class="media video">
-              <video src="CPM.mp4" autoplay muted loop playsinline controls preload="metadata"></video>
+              <video src="CPM.mp4" data-content-id="cpm-campaigns" data-content-title="CPM Campaigns" autoplay muted loop playsinline controls preload="metadata"></video>
             </div>
           </div>
         </article>
@@ -203,7 +203,7 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
             <h3>MyyFinds Link in Bio</h3>
             <p class="desc">Add your existing products or any custom links you want to share—all in one MyyFinds link.</p>
             <div class="media video">
-              <video src="Myyfinds.mp4" autoplay muted loop playsinline controls preload="metadata"></video>
+              <video src="Myyfinds.mp4" data-content-id="myyfinds-link-in-bio" data-content-title="MyyFinds Link in Bio" autoplay muted loop playsinline controls preload="metadata"></video>
             </div>
           </div>
         </article>
@@ -281,7 +281,18 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
     var vo=new IntersectionObserver(function(entries){
       entries.forEach(function(e){
         var v=e.target;
-        if(e.isIntersecting){ v.play().catch(function(){}); } else { v.pause(); }
+        if(e.isIntersecting){
+          v.play().catch(function(){});
+          // 视频首次进入可视区域时补一个"曝光"事件,作为视频参与度漏斗的分母,
+          // 和下面 wn_video_progress 的 25/50/75/100% 完播率搭配着看留存曲线。
+          if(!v.dataset.wnImpressed){
+            v.dataset.wnImpressed='1';
+            trackEvent('wn_video_impression', {
+              content_id: v.dataset.contentId || '',
+              content_title: v.dataset.contentTitle || ''
+            });
+          }
+        } else { v.pause(); }
       });
     },{threshold:0.25});
     document.querySelectorAll('.media.video video').forEach(function(v){vo.observe(v);});
@@ -307,6 +318,15 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
       trackEvent('wn_filter_click', { filter_value: current, previous_filter: previousFilter });
     });
   });
+
+  /* 核心 CTA 点击(目前只有顶部 "Log In →")—— 出站点击本身 GA4 的增强型衡量会自动记录一份 outbound_click,
+     这里额外补一个语义明确的自定义事件,方便看板直接按 cta_name 过滤,不用去解析通用 outbound_click 的链接文案。 */
+  document.querySelectorAll('[data-cta]').forEach(function(el){
+    el.addEventListener('click', function(){
+      trackEvent('wn_cta_click', { cta_name: el.getAttribute('data-cta'), link_url: el.href });
+    });
+  });
+
   window.runFilter = runFilter; // 暴露给下面接数据库的脚本用,插入内容后要重新筛选一次
 })();
 </script>
@@ -366,7 +386,7 @@ footer .wrap{max-width:var(--maxw);margin-inline:auto}
       }).join('');
 
       var mediaHtml = item.media_url
-        ? '<div class="media video"><video src="' + item.media_url + '" autoplay muted loop playsinline controls preload="metadata"></video></div>'
+        ? '<div class="media video"><video src="' + item.media_url + '" data-content-id="' + escapeText(String(item.id)) + '" data-content-title="' + escapeText(item.title || '') + '" autoplay muted loop playsinline controls preload="metadata"></video></div>'
         : '';
 
       var article = document.createElement('article');
